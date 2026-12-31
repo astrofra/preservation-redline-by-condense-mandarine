@@ -29,6 +29,18 @@ demo-assets/music/REDLINE.MP3 byte for byte. The other render, PSDs, baking
 scenes and lettered sequences remain valuable production records. Use the
 ZIP as a consistent snapshot for playback. REDLINE.TXT contains credits.
 
+All 14 different objects belong to the articulated robot. Comparing the
+top-level IFF chunks as multisets isolates the differences to CLIP and
+SURF. The points and polygons match. In the ZIP the body and limbs refer
+to envmap_sky.jpg. The head also has envmap_blue_phong_2.jpg and
+envmap_SSS.jpg. The corresponding working meshes lack those CLIP chunks.
+Replacing these files based on the geometry alone would lose the robot's
+reflections. The JPEG differences are envmap_blue_phong.jpg (256² in
+the release and 512² in the working set), map_ground.jpg,
+map_robot_ground.jpg and map_robot_pilar.jpg. The executed scenes name
+44 distinct meshes. Their STIL records and the noise pass reference 41
+JPEGs in total.
+
 ### Compiled playlist
 
 UPX 5.3.1 expanded REDLINE.EXE from 411,136 to 954,368 bytes. The OpenGL GUI
@@ -78,8 +90,8 @@ The supplied jfyeNG tree and the copy used for Flower both descend from
 snapshot `76bd65a339f6`. The table capacity, tick reset, object passes and
 camera data in the March 2003 PE closely resemble this tree. There are
 differences. The stock GUI builds its queue from user input. The released
-GUI compiles in the edit. The stock player lacks Red Line's noise pass and
-its projection at 0x40F320 uses different factors from the release. A
+GUI compiles in the edit. The stock player lacks Red Line's noise pass. The projection in the
+release at 0x40F320 uses different factors from the stock player. A
 later checkout date alone cannot establish the date of the underlying
 engine code. The exact source revision remains unknown.
 
@@ -143,3 +155,55 @@ path uses the desktop mode. The **S** key mentioned by No Recess on
 Pouët saves an uncompressed PPM in the working directory. Existing files
 are preserved. Tested Start on an isolated Windows desktop, both at
 1280×720 and on a 1920×1200 full screen, plus Space, S and Esc.
+
+## 2026-12-31 · Verification and lessons
+
+Rebuilt from a clean Git index export with Visual Studio 2026, MSVC 19.51,
+the Windows 10.0.26100 SDK and the x64 Release configuration. Visual Studio
+2022 was unavailable on this machine. A normal muted run of the installed
+executable exited successfully after 117.77 seconds including startup.
+Media Foundation decoded the original stereo MP3 at 44.1 kHz. Listening
+on a physical audio output remains unverified.
+
+| Check | Result |
+|---|---|
+| Playback | All 3,516 frames rendered with no OpenGL error |
+| Offline visual checks | 41 frames covering every distinct scene and selected boundaries. Largest deviation 3.23 levels against a tolerance of 10 |
+| Recovery | Playlist, banner and icons matched with UPX 5.1.1 and 5.3.1 |
+| Memory instrumentation | All three tests passed in the x64 AddressSanitizer build |
+| Video comparison | 3,516 frames at 640×360. Mean absolute channel error 4.052 on a 0–255 scale |
+
+The [offline checks](../tests/visual.py) use Python 3.9+ with no additional
+packages. The [checkpoint data](../tests/checkpoints.csv) stores three
+whole-frame channel means followed by eight combined RGB means, rounded
+to integers. The regions form a 4×2 grid in reading order. Measurements
+come from the corresponding capture frames. CTest includes these checks
+when it finds Python, and the recovery test when it also finds UPX.
+Neither the build nor the offline tests fetch data.
+
+For a separate comparison against the capture, use yt-dlp and a Python
+environment with opencv-python. Run from the repository root after building.
+
+```powershell
+yt-dlp --ignore-config --no-playlist -f 243 -o "build/reference.%(ext)s" "https://www.youtube.com/watch?v=acs9M275ECY"
+python tools/compare.py build/Release/RedLine.exe build/reference.webm --all
+```
+
+The measured video-only WebM had SHA-256
+`89cf9b80738b392fc01207756633c473d139969fe773527bc1afbb7ca698b6bd`.
+A later transcode can change the measurements. The script compares the
+same frame number in both sources without time shifts, scaling or color
+adjustments. It reports per-cue means and worst frames. Omit `--all` for
+a shorter check of the first, middle and last samples of each shot.
+
+The largest frame mean was 10.480 at frame 3,068 during takeoff. Inspection
+showed most of that difference along the moving red rings, where the video
+softens the edges. Raw OpenGL frames retain sharper edges and grain.
+This comparison checks the edit and visible output against one recording.
+It cannot establish how every 2003 driver rendered the original.
+
+Three practical lessons stand out. Keep the final distribution alongside
+the authoring files, since identical filenames can hide material changes.
+Record calls in execution order, since repeated inserts carry editorial
+meaning. Keep the clock behavior alongside the playlist, since one
+additional sample per cut changes the ending by almost two seconds.
