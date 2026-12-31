@@ -89,3 +89,38 @@ The release has no precalculated visibility data. Removed those branches
 and built the remaining C engine as a static library with MSVC 19.51 x64.
 The original LWS parser derives its world scale during a first pass which
 only runs when the host supplies a progress callback. Preserve that pass.
+
+## 2026-12-31 · Rebuilding the show
+
+The C++14 host uses Flower's Win32 window, WGL context, Windows Imaging
+Component and Media Foundation approach. CMake extracts DATAS and
+REDLINE.MP3 from the pinned ZIP and builds a single executable with RCDATA
+resources. The player decodes the MP3 before starting the clock. A shared
+texture cache and one scene per distinct filename keep the 58 cues resident.
+All 31 scenes resolve their object and image references in this release.
+
+The original drew into a 4:3 window and masked the result. The reference
+capture shows the 640×360 center. Using that crop directly gives the same
+horizontal field and keeps the original composition on widescreen displays.
+The planet shot has a different LightWave frame size. Keep its own X field.
+The opening capture frame is black. Frame one is the first visible image.
+
+### Noise and timing
+
+The function at 0x417990 selects noise.jpg or noise2.jpg and calls the
+Win32 runtime random function again for the orientation. The data seed is
+one at 0x43BB44. Remainders 2, 3 and 4 draw two triangles. Values 0 and 1
+skip them. The 4:3 source also crops the noise UV coordinates. A frame
+table driven by the same two calls per sample restores the bright/dark
+cadence of the reference. The first prototype chose a fresh seed for
+each frame. Restoring the sequence reduced mean absolute channel error
+from 5.40 to 4.32 on an exploratory sample of 40 frames (8-bit RGB).
+Treat this as a check of the noise hypothesis. The capture has both
+video compression and chroma subsampling.
+
+The new host omits the GetTickCount-driven single-pixel vertical scratch.
+Its phase depends on system uptime. It also avoids forcing multisample
+antialiasing. The observed diagonal defect on some 2003 setups is not
+a design element. Projection, grain and sampling remain reconstruction
+choices. The playback test exercises every frame offscreen, decodes the
+embedded MP3 and checks OpenGL errors without writing to an audio device.
