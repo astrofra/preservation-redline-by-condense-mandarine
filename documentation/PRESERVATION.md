@@ -70,3 +70,22 @@ shot at frames 2,562 and 2,577. For example, takeoff starts at 2,868 and
 the last shot at 3,291. Preserve the observed cadence on an absolute
 clock so stalls cannot accumulate. The extra capture frame is outside
 this reconstructed edit. No video is needed to play the demo.
+
+## 2026-12-31 · Identifying the renderer
+
+The supplied jfyeNG tree and the copy used for Flower both descend from
+snapshot `76bd65a339f6`. The table capacity, tick reset, object passes and
+camera data in the March 2003 PE closely resemble this tree. There are
+differences. The stock GUI builds its queue from user input. The released
+GUI compiles in the edit. The stock player lacks Red Line's noise pass and
+its projection at 0x40F320 uses different factors from the release. A
+later checkout date alone cannot establish the date of the underlying
+engine code. The exact source revision remains unknown.
+
+Reused Flower's Win64 parser fixes, then took the surface and UV loaders,
+object drawing, camera roll and light transforms from the supplied source.
+[The import notes](../third_party/jfyeng/README.md) identify these choices.
+The release has no precalculated visibility data. Removed those branches
+and built the remaining C engine as a static library with MSVC 19.51 x64.
+The original LWS parser derives its world scale during a first pass which
+only runs when the host supplies a progress callback. Preserve that pass.
