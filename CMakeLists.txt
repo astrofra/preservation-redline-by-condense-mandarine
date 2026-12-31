@@ -31,8 +31,8 @@ if(NOT checksum STREQUAL "14725b2b0cd6984993d6d6c03886d16378c257218df565917536a4
     message(FATAL_ERROR "Unexpected Red Line release archive")
 endif()
 set(folder "Condense&Mandarine - Red Line")
-set(content "${CMAKE_CURRENT_BINARY_DIR}/release/${folder}")
-file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/release"
+set(content "${CMAKE_CURRENT_BINARY_DIR}/assets/${folder}")
+file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/assets"
     PATTERNS "${folder}/DATAS/*" "${folder}/REDLINE.MP3")
 
 file(GLOB assets "${content}/DATAS/*")
@@ -63,10 +63,11 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/index.inc" CONTENT "${index}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/playlist.inc" CONTENT "${sequence}")
 
 add_executable(RedLine WIN32 player/main.cpp player/media.cpp player/show.cpp
+    player/launcher.cpp player/launcher.rc
     "${CMAKE_CURRENT_BINARY_DIR}/redline.rc")
 set_target_properties(RedLine PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
-target_include_directories(RedLine PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(RedLine PRIVATE jfyeng glu32 windowscodecs winmm
+target_include_directories(RedLine PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" player)
+target_link_libraries(RedLine PRIVATE jfyeng glu32 windowscodecs winmm comctl32
     ole32 mfplat mfreadwrite mfuuid shlwapi)
 if(MSVC)
     target_compile_options(RedLine PRIVATE /W4 /utf-8)

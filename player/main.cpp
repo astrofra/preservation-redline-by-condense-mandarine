@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Win32 and WGL setup adapted from the Flower restoration.
 #include "redline.h"
+#include "launcher.h"
 #include <sstream>
 
 #include <windows.h>
@@ -14,7 +15,7 @@
 
 using Clock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
-static bool done, paused;
+static bool done, paused, screenshot;
 static Clock::time_point start, stopped;
 static bool missing_device;
 static constexpr auto title = L"Red Line by Condense & Mandarine (2003)";
@@ -36,6 +37,7 @@ static LRESULT CALLBACK window(HWND hwnd, UINT msg, WPARAM key, LPARAM info) {
     case WM_KEYDOWN:
         if (key == VK_ESCAPE) done = true;
         if (key == VK_SPACE && !(info & (1L << 30))) toggle_pause(hwnd);
+        if (key == 'S' && !(info & (1L << 30))) screenshot = true;
         return 0;
     case WM_ERASEBKGND:
         return 1;
@@ -53,12 +55,14 @@ static void render(HWND hwnd, double frame) {
     draw_show(frame);
 }
 
-// Hidden-window captures use the same path as live playback.
-static bool capture(HWND hwnd, unsigned frame) {
-    constexpr int width = 640, height = 360;
+// Capture the active viewport, excluding any letterboxing. Never overwrite.
+static bool capture(unsigned frame) {
+    GLint viewport[4];
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    int width = viewport[2], height = viewport[3];
+    if (!width || !height) return false;
     std::vector<unsigned char> pixels(width * height * 3);
-    render(hwnd, frame);
-    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+    glReadPixels(viewport[0], viewport[1], width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
     if (glGetError() != GL_NO_ERROR) return false;
     char name[64];
     sprintf_s(name, "redline-%04u.ppm", frame);
@@ -76,8 +80,10 @@ static int play(HWND hwnd, HDC dc, bool test, bool mute, int show,
     if (!load_show()) return 3;
     if (!mute && !decode_music()) return 4;
     if (test) {
-        for (auto frame : frames)
-            if (!capture(hwnd, frame)) return 5;
+        for (auto frame : frames) {
+            render(hwnd, frame);
+            if (!capture(frame)) return 5;
+        }
         if (frames.empty()) {
             for (unsigned frame = 0; frame < frame_count; ++frame)
                 render(hwnd, frame);
@@ -86,6 +92,7 @@ static int play(HWND hwnd, HDC dc, bool test, bool mute, int show,
         }
         return 0;
     }
+    close_setup();
     ShowWindow(hwnd, show);
     render(hwnd, 0);
     SwapBuffers(dc);
@@ -106,6 +113,11 @@ static int play(HWND hwnd, HDC dc, bool test, bool mute, int show,
         if (position >= frame_count || done) break;
         if (!IsIconic(hwnd)) {
             render(hwnd, position);
+            if (screenshot) {
+                if (!capture(static_cast<unsigned>(position)))
+                    SetWindowTextW(hwnd, L"Red Line  -  Could not create screenshot");
+                screenshot = false;
+            }
             SwapBuffers(dc);
         }
         auto wait = frame + (paused || IsIconic(hwnd) ? 40ms : 16ms) - Clock::now();
@@ -120,10 +132,12 @@ static int play(HWND hwnd, HDC dc, bool test, bool mute, int show,
 int WINAPI wWinMain(HINSTANCE app, HINSTANCE, PWSTR args, int show) {
     std::wistringstream options(args);
     std::wstring option;
-    bool test = false, mute = false;
+    bool test = false, mute = false, launcher = false, fullscreen = false;
     std::vector<unsigned> frames;
     while (options >> option) {
         if (option == L"--mute") mute = true;
+        else if (option == L"--setup") launcher = true;
+        else if (option == L"--fullscreen") fullscreen = true;
         else if (option == L"--test") test = true;
         else if (option == L"--frame") {
             unsigned frame;
@@ -133,13 +147,15 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE, PWSTR args, int show) {
         } else return 7;
     }
     SetProcessDPIAware();
+    if (!test && launcher && !setup(fullscreen)) return 0;
+    if (test) fullscreen = false;
     WNDCLASSW cls{};
     cls.hInstance = app;
     cls.lpszClassName = L"RedLine";
     cls.style = CS_OWNDC;
     cls.lpfnWndProc = window;
     cls.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-
+    cls.hIcon = LoadIconW(app, MAKEINTRESOURCEW(IDI_REDLINE));
     if (!RegisterClassW(&cls)) return 1;
     RECT work{};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
@@ -148,8 +164,14 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE, PWSTR args, int show) {
     RECT rect{0, 0, scale * 16, scale * 9};
     AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
     int dw = rect.right - rect.left, dh = rect.bottom - rect.top;
-    HWND hwnd = CreateWindowW(cls.lpszClassName, title, WS_OVERLAPPEDWINDOW,
-        work.left + (w - dw) / 2, work.top + (h - dh) / 2, dw, dh, nullptr, nullptr, app, nullptr);
+    int x = work.left + (w - dw) / 2, y = work.top + (h - dh) / 2;
+    if (fullscreen) {
+        x = y = 0;
+        dw = GetSystemMetrics(SM_CXSCREEN);
+        dh = GetSystemMetrics(SM_CYSCREEN);
+    }
+    HWND hwnd = CreateWindowW(cls.lpszClassName, title, fullscreen ? WS_POPUP : WS_OVERLAPPEDWINDOW,
+        x, y, dw, dh, nullptr, nullptr, app, nullptr);
     if (!hwnd) return 1;
     HDC dc = GetDC(hwnd);
     PIXELFORMATDESCRIPTOR pfd{};
@@ -174,6 +196,7 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE, PWSTR args, int show) {
     if (gl) wglDeleteContext(gl);
     ReleaseDC(hwnd, dc);
     DestroyWindow(hwnd);
+    close_setup();
     if (result && !test) {
         const wchar_t *errors[] = {L"", L"", L"Cannot initialize OpenGL or COM.",
             L"Could not load the LightWave scenes.", L"Cannot decode the MP3. Try RedLine.exe --mute."};

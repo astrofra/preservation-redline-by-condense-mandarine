@@ -49,8 +49,9 @@ the result from the ZIP with Python 3.9+ and UPX, run
 python tools/recover.py --upx path/to/upx.exe
 ```
 
-This checks the list and prints the timeline. Add `--write` to regenerate
-it. The tool only reads the unpacked executable as data.
+This checks the list, banner and icon and prints the timeline. Add `--write`
+to regenerate all three files. The tool only reads the unpacked executable
+as data.
 
 ### A clock that survives faster hardware
 
@@ -124,3 +125,21 @@ antialiasing. The observed diagonal defect on some 2003 setups is not
 a design element. Projection, grain and sampling remain reconstruction
 choices. The playback test exercises every frame offscreen, decodes the
 embedded MP3 and checks OpenGL errors without writing to an audio device.
+
+## 2026-12-31 · Restoring the Windows launcher
+
+The release still contains the general player interface. Inspection of
+RT_DIALOG 107 shows that the playlist, path and filtering controls were
+hidden. Its visible parts were a banner, log, progress bar, Full-screen
+toggle and Start button. The title bitmap is resource 117, a 592×195 DIB.
+Resource 106 is a separate jfyeNG logo. The [recovery tool](../tools/recover.py)
+wraps the original banner pixels and both images in icon group 104 with
+BMP and ICO file headers. No resampling is involved in extraction.
+
+Recreated the visible controls in [launcher.rc](../player/launcher.rc).
+The log describes the reconstruction. `--setup` displays this optional
+launcher. Direct startup follows Flower's convention and the full-screen
+path uses the desktop mode. The **S** key mentioned by No Recess on
+Pouët saves an uncompressed PPM in the working directory. Existing files
+are preserved. Tested Start on an isolated Windows desktop, both at
+1280×720 and on a 1920×1200 full screen, plus Space, S and Esc.

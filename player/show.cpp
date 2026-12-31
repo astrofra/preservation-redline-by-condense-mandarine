@@ -125,6 +125,7 @@ bool load_show() {
     unsigned first = 0;
     for (unsigned i = 0; i < ARRAYSIZE(playlist); ++i) {
         auto name = playlist[i];
+        loading(name, i, ARRAYSIZE(playlist));
         Lws *scene = nullptr;
         for (unsigned j = 0; j < i; ++j)
             if (!strcmp(playlist[j], name)) scene = cues[j].scene;

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <windows.h>
+#include "launcher.h"
+
+IDI_REDLINE ICON "redline.ico"
+IDB_REDLINE BITMAP "redline.bmp"
+
+// Visible controls from Red Line's RT_DIALOG 107. The release hid the
+// generic jfyeNG playlist, sound and content path controls.
+IDD_SETUP DIALOGEX 0, 0, 396, 210
+STYLE DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION ":: REDLINE by Condense & Mandarine .. 2003 :: WIN32 Layer"
+FONT 8, "Arial"
+BEGIN
+    CONTROL IDB_REDLINE, -1, "Static", SS_BITMAP | SS_REALSIZECONTROL, 0, 0, 396, 113
+    CONTROL "", -1, "Static", SS_ETCHEDHORZ, 0, 116, 396, 1
+    LISTBOX IDC_LOG, 0, 121, 396, 57, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | LBS_NOSEL
+    CONTROL "", -1, "Static", SS_ETCHEDHORZ, 0, 184, 396, 1
+    CONTROL "", IDC_PROGRESS, "msctls_progress32", WS_CHILD | WS_VISIBLE, 0, 190, 288, 14
+    AUTOCHECKBOX "Full-screen", IDC_FULL_SCREEN, 292, 190, 50, 14, BS_PUSHLIKE
+    DEFPUSHBUTTON "Start", IDC_START, 346, 190, 50, 14
+END
