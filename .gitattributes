@@ -1,0 +1,11 @@
+*.cpp text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.lws -text
+*.lwo binary
+*.jpg binary
+*.mp3 binary
+*.zip binary
+player/playlist.txt text eol=lf

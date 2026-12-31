@@ -1,0 +1,72 @@
+# Red Line preservation log
+
+## 2026-12-31 · Recovering the edit
+
+[Pouët](https://www.pouet.net/prod.php?which=9110) records second place in
+the combined demo competition at Equinoxe 2003. The [entry form](https://www.pouet.net/prod_nfo.php?which=9110)
+names Norecess, Jylam, Mikl, Fra, Med and RedRibbon. In the discussion, Fra
+identifies JFYE and describes the lighting experiments. No Recess attributes
+a diagonal line on some machines to the noise pass interacting with hardware
+antialiasing. Viewers also report timing drift at scene changes. These are
+useful leads for checking the renderer and the clock.
+
+### Which assets shipped?
+
+The scene.org ZIP in this repository has SHA-256
+`14725b2b0cd6984993d6d6c03886d16378c257218df565917536a43ff467be2f`.
+The release contains 37 LWS, 72 LWO and 50 JPEG files under DATAS. A
+case-insensitive basename comparison against the top level of demo-assets/3d
+on the original Windows checkout gave the following counts.
+
+| Format | Byte identical | Different | Absent from working set |
+|---|---:|---:|---:|
+| LWS | 37 | 0 | 0 |
+| LWO | 58 | 14 | 0 |
+| JPEG | 44 | 4 | 2 |
+
+The absent images are noise.jpg and noise2.jpg. The release MP3 matches
+demo-assets/music/REDLINE.MP3 byte for byte. The other render, PSDs, baking
+scenes and lettered sequences remain valuable production records. Use the
+ZIP as a consistent snapshot for playback. REDLINE.TXT contains credits.
+
+### Compiled playlist
+
+UPX 5.3.1 expanded REDLINE.EXE from 411,136 to 954,368 bytes. The OpenGL GUI
+includes a March 23, 2003 build string. Inspection of the unpacked PE32
+shows 58 ordered push/call pairs at preferred VA 0x40D192 through 0x40D3DE.
+The thunk at 0x401091 leads to 0x404400. It copies a filename into a table
+of 64 slots, increments the count and returns. This matches PlayListAdd in
+the supplied jfyeNG source. Each filename comes from a literal. String
+order in the file would lose repetitions and change the edit. We cannot
+tell whether a text script was used during production.
+
+[The recovered list](../player/playlist.txt) contains 31 distinct names.
+The first scene is a Stonehenge break. The unqualified Stonehenge 01
+closes the show. Six shipped scenes have no playlist call. To reproduce
+the result from the ZIP with Python 3.9+ and UPX, run
+
+```powershell
+python tools/recover.py --upx path/to/upx.exe
+```
+
+This checks the list and prints the timeline. Add `--write` to regenerate
+it. The tool only reads the unpacked executable as data.
+
+### A clock that survives faster hardware
+
+The Win32 player reads the LightWave **preview** range. The scene switch
+at 0x40ABFD calls 0x40B0C0, which resets both tick and tickBase. The first
+draw at tick zero leaves tickBase zero. The following draw establishes the
+base again. At a fixed 30 Hz this gives an extra sample at the beginning of
+each scene. Summing just the preview spans gives 3,458 frames. Counting
+one extra per entry gives 3,516 frames or 117.200 seconds.
+
+Checked against the [Pouët-linked capture](https://www.youtube.com/watch?v=acs9M275ECY)
+using yt-dlp video only (format 243, 640×360, 30 Hz, 3,517 frames). At
+128×72 the local maximum of mean absolute RGB differences within seven
+frames of each predicted change of file landed on the exact predicted
+frame for all 55 changes. The two other boundaries restart the same city
+shot at frames 2,562 and 2,577. For example, takeoff starts at 2,868 and
+the last shot at 3,291. Preserve the observed cadence on an absolute
+clock so stalls cannot accumulate. The extra capture frame is outside
+this reconstructed edit. No video is needed to play the demo.
